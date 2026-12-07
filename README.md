@@ -14,7 +14,7 @@ I chose this project because I was interested in seeing how different environmen
 
 I also added a firebreak comparison feature to see how much of a forest could be saved by placing a firebreak in different locations.
 
-The simulation is a simplified representation of wildfires and is meant for educational purposes.
+The simulation is a simplified representation of wildfires.
 
 ## Screenshots
 
