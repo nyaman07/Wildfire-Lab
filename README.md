@@ -83,6 +83,8 @@ Working with Gradio was also interesting because I was able to turn my Python co
 
 Testing made me consider situations that I might not have thought about at first, such as a forest with no trees or someone placing a firebreak directly over the starting point of the fire.
 
+During testing, I noticed that pressing the Stop button caused an error instead of stopping the animation normally. This was something I only discovered when testing the actual interface. I fixed it by changing how the simulation stops so that the forest and graph remain visible.
+
 ### Test Cases
 
 | Test Case | Expected Result | Final Status |
