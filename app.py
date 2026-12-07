@@ -1,5 +1,7 @@
 import random
 import time
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
@@ -226,6 +228,63 @@ Healthy trees remaining: {remaining:.2f}%
 
         time.sleep(0.1)
 
+# Keep track of the active simulation for each browser session.
+active_simulations = {}
+
+
+def run_controlled_simulation(density, moisture, wind_speed,
+                              wind_direction, steps, seed,
+                              request: gr.Request):
+    session = request.session_hash
+    control = {"action": None}
+    active_simulations[session] = control
+    frames = run_live_simulation(
+        density, moisture, wind_speed, wind_direction, steps, seed
+    )
+
+    try:
+        for forest_plot, graph_plot, results in frames:
+            if control["action"] == "reset":
+                yield None, None, ""
+                return
+
+            if control["action"] == "stop":
+                results = results.replace("Status: Fire spreading...",
+                                          "Status: Simulation stopped.")
+                yield forest_plot, graph_plot, results
+                return
+
+            yield forest_plot, graph_plot, results
+
+            # Stop normally instead of cancelling the Gradio generator.
+            if control["action"] == "stop":
+                results = results.replace("Status: Fire spreading...",
+                                          "Status: Simulation stopped.")
+                yield forest_plot, graph_plot, results
+                return
+
+            if control["action"] == "reset":
+                yield None, None, ""
+                return
+    finally:
+        frames.close()
+        if active_simulations.get(session) is control:
+            active_simulations.pop(session, None)
+
+
+def stop_simulation(request: gr.Request):
+    control = active_simulations.get(request.session_hash)
+    if control is not None and control["action"] != "reset":
+        control["action"] = "stop"
+
+
+def reset_simulation(request: gr.Request):
+    control = active_simulations.get(request.session_hash)
+    if control is not None:
+        control["action"] = "reset"
+    return 90, 10, 80, "East", 40, 42, None, None, ""
+
+
 # Add a firebreak to the forest
 def add_firebreak(forest, position, direction, width):
     size = len(forest)
@@ -430,7 +489,7 @@ with gr.Blocks(title="Wildfire Lab") as demo:
         )
 
         simulation_event = run_button.click(
-            fn=run_live_simulation,
+            fn=run_controlled_simulation,
             inputs=[
                 density, moisture, wind_speed,
                 wind_direction, steps, seed
@@ -443,16 +502,15 @@ with gr.Blocks(title="Wildfire Lab") as demo:
         )
 
         stop_button.click(
-            fn=None,
-            cancels=[simulation_event],
-            queue=False
+            fn=stop_simulation,
+            inputs=[],
+            outputs=[],
+            queue=False,
+            show_progress="hidden"
         )
 
         reset_button.click(
-            fn=lambda: (
-                90, 10, 80, "East", 40, 42,
-                None, None, ""
-            ),
+            fn=reset_simulation,
             inputs=[],
             outputs=[
                 density, moisture, wind_speed,
@@ -460,7 +518,6 @@ with gr.Blocks(title="Wildfire Lab") as demo:
                 forest_output, graph_output,
                 results_output
             ],
-            cancels=[simulation_event],
             queue=False
         )
 
@@ -603,5 +660,6 @@ with gr.Blocks(title="Wildfire Lab") as demo:
     gr.Markdown("**CISC-121 | Queen's University**")
 
 if __name__ == "__main__":
-    demo.queue(default_concurrency_limit=1).launch()
+    print("Wildfire Lab - Stop fix v2")
+    demo.queue(default_concurrency_limit=1).launch(show_error=True)
 
